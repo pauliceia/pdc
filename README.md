@@ -65,7 +65,7 @@ cd ~/pauliceia-dev/pauliceia && nvm use 22 && npm run dev
 
 Open `http://localhost:8080` and search for an address, choosing one of the suggestions that appear while typing: a point must be marked on the map. The test user is `admin@admin.com`, password `admin`. To see a layer on the map, create one in the dashboard, as in [Manual setup](doc/manual-setup.md#11-optional-create-a-layer-in-the-dashboard).
 
-### Day to day
+### Daily usage
 
 The services are defined in two files: `docker-compose.dev.yml` and `docker-compose.local.yml`, which adds what is needed locally (GeocodingAPI, geoserver-rest and the publication of layers) without changing the first one. Create a shortcut once:
 
