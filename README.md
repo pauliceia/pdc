@@ -15,8 +15,8 @@ The database server has two databases, created from different repositories:
 
 | Database | Created from | Used by |
 | :---- | :---- | :---- |
-| `pauliceia` | the shapefiles of `GeocodingAPI/files/db` | GeocodingAPI and the reference layers of GeoServer |
-| `pauliceia_test` | the schema and test data of vgiws | vgiws |
+| `pauliceia` | three tables of streets and places (`streets_pilot_area`, `places_pilot_area`, `places_pilot_area2`), from [`GeocodingAPI/files/db`](https://github.com/pauliceia/GeocodingAPI/tree/develop/files/db) | GeocodingAPI and the reference layers of GeoServer |
+| `pauliceia_test` | the schema and test data of vgiws, from [`vgiws/files/db/sql`](https://github.com/pauliceia/vgiws/tree/master/files/db/sql) (`schema/` and `04_insert_test_values.sql`) | vgiws |
 
 This repository holds only the configuration: the code of each service comes from its own repository, cloned next to this one and mounted in the containers.
 
