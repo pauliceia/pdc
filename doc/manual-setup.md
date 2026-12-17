@@ -1,6 +1,6 @@
 # Manual setup
 
-These are the steps that `scripts/setup_dev.sh` runs, done by hand. Use them to understand what the script does or to redo one step. The setup is done only once, in this order: **configure → database → data → GeoServer → APIs → vgiws tables → front end**. To run the platform afterwards, see "Day to day" in the [README](../README.md#day-to-day).
+These are the steps that `scripts/setup_dev.sh` runs, done by hand. Use them to understand what the script does or to redo one step. The setup is done only once, in this order: **configure → database → data → GeoServer → APIs → vgiws tables → front end**. To run the platform afterwards, see "Daily Usage" in the [README](../README.md#Daily-usage).
 
 All the commands run in the folder `~/pauliceia-dev`, where the five repositories were cloned (step 1 of the README). The commands `dc` use the shortcut created in the README:
 
@@ -92,10 +92,10 @@ Replace `<uid>` and `<gid>` with the numbers shown by the first command.
 ```sh
 cd ~/pauliceia-dev/pdc
 dc up -d pauliceia_postgis
-until docker exec pauliceia_postgis pg_isready -h localhost -U postgres; do sleep 3; done
+until docker exec pauliceia_postgis pg_isready -h pauliceia_postgis -U postgres; do sleep 3; done
 ```
 
-The first start takes one or two minutes.
+The first start takes one or two minutes. On a new database, the image first accepts only connections from inside the container, creates the databases and then restarts accepting connections from the network. The check uses the name of the container (`-h pauliceia_postgis`), so it only passes after that restart: the other services connect through the network. If a later step fails with `Connection refused`, the database was still restarting: wait a few seconds and run it again.
 
 ## 3. Check (or create) the databases
 

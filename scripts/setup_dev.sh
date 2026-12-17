@@ -104,12 +104,23 @@ ok "volumes/geoserver pertence a $GS_UID:$GS_GID"
 step "Banco (PostGIS)"
 "${DC[@]}" up -d pauliceia_postgis
 echo "    aguardando o Postgres (o primeiro start pode levar alguns minutos)..."
+# Num banco novo, a imagem kartoza primeiro aceita só conexões de dentro do container,
+# cria as bases e reinicia aceitando conexões da rede. Os outros serviços (e a carga dos
+# dados) conectam pela rede, então a espera testa pelo nome do container, e exige 3
+# respostas seguidas, para não pegar o Postgres no meio do reinício.
+ok_in_a_row=0
 for i in $(seq 1 100); do
-  psql_pg -tAc "SELECT 1" >/dev/null 2>&1 && break
+  if docker exec -e PGPASSWORD=$PGPASS pauliceia_postgis \
+       psql -h pauliceia_postgis -U postgres -tAc "SELECT 1" >/dev/null 2>&1; then
+    ok_in_a_row=$((ok_in_a_row + 1))
+    [ "$ok_in_a_row" -ge 3 ] && break
+  else
+    ok_in_a_row=0
+  fi
   [ "$i" -eq 100 ] && { docker logs --tail 40 pauliceia_postgis; die "o Postgres não respondeu em 5 minutos (log acima)."; }
   sleep 3
 done
-ok "Postgres aceitando conexões"
+ok "Postgres aceitando conexões pela rede"
 
 # a imagem kartoza pode estar criando as bases (POSTGRES_DBNAME) neste mesmo momento,
 # por isso "already exists" não é erro: o que importa é a base existir no fim
@@ -142,13 +153,17 @@ for t in streets_pilot_area places_pilot_area places_pilot_area2; do
     ok "$t já carregada"; continue
   fi
   [ -n "$HAVE" ] && echo "    $t está como $HAVE (esperado: $WANT); reimportando"
-  docker run --rm --network pdc_pauliceia -v "$DATA_DIR:/data:ro" \
-    ghcr.io/osgeo/gdal:ubuntu-small-3.9.2 \
-    ogr2ogr -f PostgreSQL -overwrite \
-      PG:"host=pauliceia_postgis port=5432 user=postgres password=$PGPASS dbname=pauliceia" \
-      "/data/$t/$t.shp" -dialect sqlite -sql "SELECT * FROM $t WHERE geometry IS NOT NULL" \
-      -nln "$t" -lco GEOMETRY_NAME=geom -t_srs EPSG:4326 -nlt "$NLT" \
-    || die "falha ao importar $t"
+  for try in 1 2 3; do
+    docker run --rm --network pdc_pauliceia -v "$DATA_DIR:/data:ro" \
+      ghcr.io/osgeo/gdal:ubuntu-small-3.9.2 \
+      ogr2ogr -f PostgreSQL -overwrite \
+        PG:"host=pauliceia_postgis port=5432 user=postgres password=$PGPASS dbname=pauliceia" \
+        "/data/$t/$t.shp" -dialect sqlite -sql "SELECT * FROM $t WHERE geometry IS NOT NULL" \
+        -nln "$t" -lco GEOMETRY_NAME=geom -t_srs EPSG:4326 -nlt "$NLT" && break
+    [ "$try" -eq 3 ] && die "falha ao importar $t"
+    echo "    o banco não respondeu; nova tentativa em 10 segundos..."
+    sleep 10
+  done
   DATA_RELOADED=1
   ok "$t importada como $WANT"
 done
