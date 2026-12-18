@@ -12,8 +12,7 @@ set -uo pipefail
 
 PDC="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "$PDC/.." && pwd)"
-# docker-compose.dev.yml + os ajustes do ambiente local (docker-compose.local.yml)
-DC=(docker compose -f "$PDC/docker-compose.dev.yml" -f "$PDC/docker-compose.local.yml")
+DC=(docker compose -f "$PDC/docker-compose.dev.yml")
 PGPASS=postgres
 WITH_FRONT=1
 [ "${1:-}" = "--no-front" ] && WITH_FRONT=0
@@ -34,7 +33,6 @@ for r in pdc vgiws pauliceia GeocodingAPI geoserver-rest; do
 done
 docker info >/dev/null 2>&1 || die "o Docker não responde. No Windows, abra o Docker Desktop."
 [ -f scripts/geoserver_setup.sh ] || die "scripts/geoserver_setup.sh não existe no pdc."
-[ -f docker-compose.local.yml ] || die "docker-compose.local.yml não existe no pdc."
 DATA_DIR="$ROOT/GeocodingAPI/files/db"
 for t in streets_pilot_area places_pilot_area places_pilot_area2; do
   [ -f "$DATA_DIR/$t/$t.shp" ] || die "não encontrei $DATA_DIR/$t/$t.shp. Os dados da base pauliceia vêm do repositório GeocodingAPI (pasta files/db)."
@@ -45,6 +43,13 @@ ok "repositórios e Docker"
 step "Arquivos de ambiente do pdc"
 for f in env_files/*.EXAMPLE; do cp -n "$f" "${f%.EXAMPLE}"; done
 cp -n .env.EXAMPLE .env
+# postgis.env de um setup anterior (imagem PostgreSQL 11): a imagem 9.6 cria uma base só
+if grep -q '^POSTGRES_DBNAME=.*,' env_files/postgis.env; then
+  sed -i -e 's/^POSTGRES_DBNAME=.*/POSTGRES_DBNAME=pauliceia/' \
+         -e '/^POSTGRES_MULTIPLE_EXTENSIONS=/d' env_files/postgis.env
+  grep -q '^TOPOLOGY=' env_files/postgis.env || echo 'TOPOLOGY=false' >> env_files/postgis.env
+  echo "    env_files/postgis.env atualizado para a imagem PostgreSQL 9.6"
+fi
 ok "env_files/*.env e .env"
 
 step "Configuração do geoserver-rest"
@@ -104,14 +109,21 @@ ok "volumes/geoserver pertence a $GS_UID:$GS_GID"
 step "Banco (PostGIS)"
 "${DC[@]}" up -d pauliceia_postgis
 echo "    aguardando o Postgres (o primeiro start pode levar alguns minutos)..."
-# Num banco novo, a imagem kartoza primeiro aceita só conexões de dentro do container,
-# cria as bases e reinicia aceitando conexões da rede. Os outros serviços (e a carga dos
-# dados) conectam pela rede, então a espera testa pelo nome do container, e exige 3
-# respostas seguidas, para não pegar o Postgres no meio do reinício.
+# A cada start, a imagem kartoza sobe o Postgres, cria a base pauliceia (POSTGRES_DBNAME)
+# se ela não existir e reinicia o Postgres. Os outros serviços (e a carga dos dados)
+# conectam pela rede, então a espera testa pelo nome do container: primeiro até a base
+# pauliceia existir, depois até 3 respostas seguidas, para não pegar o reinício.
+pg_net() { docker exec -e PGPASSWORD=$PGPASS pauliceia_postgis \
+             psql -h pauliceia_postgis -U postgres -tAc "$1" 2>/dev/null; }
+for i in $(seq 1 100); do
+  [ "$(pg_net "SELECT 1 FROM pg_database WHERE datname='pauliceia'")" = 1 ] && break
+  [ "$i" -eq 100 ] && { docker logs --tail 40 pauliceia_postgis; die "o Postgres não criou a base pauliceia em 5 minutos (log acima)."; }
+  sleep 3
+done
+sleep 5
 ok_in_a_row=0
 for i in $(seq 1 100); do
-  if docker exec -e PGPASSWORD=$PGPASS pauliceia_postgis \
-       psql -h pauliceia_postgis -U postgres -tAc "SELECT 1" >/dev/null 2>&1; then
+  if [ "$(pg_net "SELECT 1")" = 1 ]; then
     ok_in_a_row=$((ok_in_a_row + 1))
     [ "$ok_in_a_row" -ge 3 ] && break
   else
@@ -122,11 +134,11 @@ for i in $(seq 1 100); do
 done
 ok "Postgres aceitando conexões pela rede"
 
-# a imagem kartoza pode estar criando as bases (POSTGRES_DBNAME) neste mesmo momento,
-# por isso "already exists" não é erro: o que importa é a base existir no fim
+# a base pauliceia foi criada pela imagem; pauliceia_test é criada aqui, em UTF-8.
+# "already exists" não é erro: o que importa é a base existir no fim
 db_exists() { [ "$(psql_pg -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" 2>/dev/null)" = 1 ]; }
 for db in pauliceia pauliceia_test; do
-  db_exists $db || psql_pg -qc "CREATE DATABASE $db;" >/dev/null 2>&1 || true
+  db_exists $db || psql_pg -qc "CREATE DATABASE $db ENCODING 'UTF8' TEMPLATE template0;" >/dev/null 2>&1 || true
   for i in $(seq 1 20); do db_exists $db && break; sleep 3; done
   db_exists $db || die "a base $db não existe e não pôde ser criada"
   for i in $(seq 1 5); do

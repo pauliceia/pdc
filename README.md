@@ -9,7 +9,7 @@ Docker Compose setup of the Pauliceia 2.0 platform. It runs all the services of 
 | GeocodingAPI | [GeocodingAPI](https://github.com/pauliceia/GeocodingAPI) | historical geocoding (street, number and year to a point) | `http://localhost:3002` |
 | geoserver-rest | [geoserver-rest](https://github.com/pauliceia/geoserver-rest) | publishes in GeoServer the layers created in vgiws | `http://localhost:3005` |
 | GeoServer | | serves the layers as maps (WMS) and data (WFS) | `http://localhost:4000/geoserver` |
-| PostGIS | | database | `localhost:5000` |
+| PostGIS | | database (PostgreSQL 9.6 + PostGIS 2.4s) | `localhost:5000` |
 
 The database server has two databases, created from different repositories:
 
@@ -30,7 +30,7 @@ Thank you for your interest in contributing to Pauliceia 2.0. Before opening an 
 - git
 - [nvm](https://github.com/nvm-sh/nvm), for the front end (Node 22)
 
-On Windows, use WSL 2 (Ubuntu), with the repositories inside the Ubuntu file system (`~/...`, not `/mnt/c/...`). See [Windows (WSL 2)](doc/windows-wsl.md).
+Using Windows? See [Windows (WSL 2)](doc/windows-wsl.md) for setup instructions.
 
 ## How to run
 
@@ -67,10 +67,10 @@ Open `http://localhost:8080` and search for an address, choosing one of the sugg
 
 ### Daily usage
 
-The services are defined in two files: `docker-compose.dev.yml` and `docker-compose.local.yml`, which adds what is needed locally (GeocodingAPI, geoserver-rest and the publication of layers) without changing the first one. Create a shortcut once:
+The services are defined in `docker-compose.dev.yml`. Create a shortcut once:
 
 ```sh
-echo "alias dc='docker compose -f docker-compose.dev.yml -f docker-compose.local.yml'" >> ~/.bashrc
+echo "alias dc='docker compose -f docker-compose.dev.yml'" >> ~/.bashrc
 source ~/.bashrc
 ```
 
@@ -98,12 +98,12 @@ The code of vgiws, GeocodingAPI and geoserver-rest is mounted in the containers:
 
 **`Conflict. The container name "/pauliceia_..." is already in use`.** There are containers of an older setup. Remove them with `docker rm -f <name>` and run `dc up -d` again.
 
-**PostgreSQL does not start, with `invalid permissions` on its data folder.** The folder `volumes/postgresql` came from another place (for example, copied from Windows). Stop with `dc down`, remove it with `sudo rm -rf volumes/postgresql` and run the setup again.
+**PostgreSQL does not start, with `invalid permissions` on its data folder.** The folder `volumes/postgresql` came from another place. Stop with `dc down`, remove it with `sudo rm -rf volumes/postgresql` and run the setup again.
 
 ## Pauliceia 2.0
 
-Pauliceia 2.0 is an open source, collaborative web platform to map the history of São Paulo between 1870 and 1940. It is developed by the [Hímaco group](https://himaco.unifesp.br) (History, Maps and Computers, UNIFESP).
+Pauliceia 2.0 is an open source, collaborative web platform to map the history of São Paulo between 1870 and 1940. It is developed by the [Hímaco group](https://himaco.unifesp.br) (História, Mapas e Computadores, UNIFESP).
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This work is licensed under a [Creative Commons Attribution 3.0 Unported License](https://creativecommons.org/licenses/by/3.0/).

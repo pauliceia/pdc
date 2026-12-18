@@ -5,7 +5,7 @@ These are the steps that `scripts/setup_dev.sh` runs, done by hand. Use them to 
 All the commands run in the folder `~/pauliceia-dev`, where the five repositories were cloned (step 1 of the README). The commands `dc` use the shortcut created in the README:
 
 ```sh
-alias dc='docker compose -f docker-compose.dev.yml -f docker-compose.local.yml'
+alias dc='docker compose -f docker-compose.dev.yml'
 ```
 
 ## 1. Local settings (files that are not in Git)
@@ -95,23 +95,23 @@ dc up -d pauliceia_postgis
 until docker exec pauliceia_postgis pg_isready -h pauliceia_postgis -U postgres; do sleep 3; done
 ```
 
-The first start takes one or two minutes. On a new database, the image first accepts only connections from inside the container, creates the databases and then restarts accepting connections from the network. The check uses the name of the container (`-h pauliceia_postgis`), so it only passes after that restart: the other services connect through the network. If a later step fails with `Connection refused`, the database was still restarting: wait a few seconds and run it again.
+The first start takes one or two minutes. On a new database, the image starts Postgres, creates the database and then restarts it. The check uses the name of the container (`-h pauliceia_postgis`), the same way the other services connect, through the network. If a later step fails with `Connection refused`, the database was still restarting: wait a few seconds and run it again.
 
 ## 3. Check (or create) the databases
 
-On the first start, the image creates `pauliceia` and `pauliceia_test`, with the extensions `postgis` and `unaccent`:
+The database runs PostgreSQL 9.6 with PostGIS 2.4, the same versions as the dev and prod servers. On the first start, the image creates only `pauliceia` (`POSTGRES_DBNAME`). List the databases:
 
 ```sh
 docker exec -e PGPASSWORD=postgres pauliceia_postgis psql -h localhost -U postgres -l
 ```
 
-If they are missing (the image only creates them when `volumes/postgresql` is empty), create them. The commands can be run again safely:
+Create `pauliceia_test` (and `pauliceia`, if missing) in UTF-8, and the extensions `postgis` and `unaccent` in both. The commands can be run again safely:
 
 ```sh
 for db in pauliceia pauliceia_test; do
   docker exec -e PGPASSWORD=postgres pauliceia_postgis psql -h localhost -U postgres -tc \
     "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 || \
-  docker exec -e PGPASSWORD=postgres pauliceia_postgis psql -h localhost -U postgres -c "CREATE DATABASE $db;"
+  docker exec -e PGPASSWORD=postgres pauliceia_postgis psql -h localhost -U postgres -c "CREATE DATABASE $db ENCODING 'UTF8' TEMPLATE template0;"
   docker exec -e PGPASSWORD=postgres pauliceia_postgis psql -h localhost -U postgres -d $db \
     -c "CREATE EXTENSION IF NOT EXISTS postgis;" -c "CREATE EXTENSION IF NOT EXISTS unaccent;"
 done

@@ -7,6 +7,8 @@ services:
 
   pauliceia_nginx:
     container_name: pauliceia_nginx
+    # optional: not started by default (docker compose --profile extra up -d)
+    profiles: ["extra"]
     image: nginx:1.21.1
     # restart: on-failure
     env_file:
@@ -28,6 +30,8 @@ services:
 
   pauliceia_portal:
     container_name: pauliceia_portal
+    # optional: the front end is usually run with npm (see README)
+    profiles: ["extra"]
     image: pauliceia_portal
     # restart: on-failure
     volumes:
@@ -51,51 +55,51 @@ services:
     image: pauliceia/api-vgiws:0.0.7
     # restart: on-failure
     # command: python -u main.py --debug=True
-    command: python -u main.py --debug=True --publish_layers_in_geoserver=False
+    command: python -u main.py --debug=True --publish_layers_in_geoserver=True
     # env_file:
     #   - ./env_files/vgimws.env
     volumes:
       - ../vgiws:/usr/src/vgiws
     depends_on:
       - pauliceia_postgis
-      # - pauliceia_geoserver_rest
+      - pauliceia_geoserver_rest
     networks:
       - pauliceia
     ports:
       - 3001:8888
 
-  # pauliceia_geocoding:
-  #   container_name: pauliceia_geocoding
-  #   image: pauliceia/api-geocoding
-  #   # restart: on-failure
-  #   env_file:
-  #     - ./env_files/geocoding.env
-  #   volumes:
-  #     - ../GeocodingAPI:/usr/src/geocoding
-  #   environment:
-  #     - HOST=localhost
-  #     - PORT=3000
-  #   depends_on:
-  #     - pauliceia_postgis
-  #   networks:
-  #     - pauliceia
-  #   ports:
-  #     - 3002:3000
+  pauliceia_geocoding:
+    container_name: pauliceia_geocoding
+    image: pauliceia/api-geocoding
+    restart: on-failure
+    env_file:
+      - ./env_files/geocoding.env
+    volumes:
+      - ../GeocodingAPI:/usr/src/geocoding
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3000
+    depends_on:
+      - pauliceia_postgis
+    networks:
+      - pauliceia
+    ports:
+      - 3002:3000
 
-  # pauliceia_geoserver_rest:
-  #   container_name: pauliceia_geoserver_rest
-  #   image: pauliceia/api-geoserver
-  #   # restart: on-failure
-  #   env_file:
-  #     - ./env_files/geoserver_rest.env
-  #   volumes:
-  #     - ../geoserver-rest:/usr/src/geoserver-rest
-  #   depends_on:
-  #     - pauliceia_geoserver
-  #   networks:
-  #     - pauliceia
-  #   ports:
-  #     - 3005:3000
+  pauliceia_geoserver_rest:
+    container_name: pauliceia_geoserver_rest
+    image: pauliceia/api-geoserver
+    # restart: on-failure
+    env_file:
+      - ./env_files/geoserver_rest.env
+    volumes:
+      - ../geoserver-rest:/usr/src/geoserver-rest
+    depends_on:
+      - pauliceia_geoserver
+    networks:
+      - pauliceia
+    ports:
+      - 3005:3000
 
   ##################################################
   # third party services - 400x
@@ -129,7 +133,8 @@ services:
 
   pauliceia_postgis:
     container_name: pauliceia_postgis
-    image: kartoza/postgis:11.0-2.5
+    # same versions as the dev and prod servers: PostgreSQL 9.6 + PostGIS 2.4
+    image: kartoza/postgis:9.6-2.4
     # restart: on-failure
     env_file:
       - ./env_files/postgis.env
@@ -144,6 +149,7 @@ services:
 
   pauliceia_pgadmin4:
     container_name: pauliceia_pgadmin4
+    profiles: ["extra"]
     image: dpage/pgadmin4:6.0
     # restart: on-failure
     env_file:
@@ -167,6 +173,7 @@ services:
 
   pauliceia_portainer:
     container_name: pauliceia_portainer
+    profiles: ["extra"]
     image: portainer/portainer-ce:2.6.3
     # restart: on-failure
     volumes:
