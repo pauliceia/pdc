@@ -103,7 +103,3 @@ The code of vgiws, GeocodingAPI and geoserver-rest is mounted in the containers:
 ## Pauliceia 2.0
 
 Pauliceia 2.0 is an open source, collaborative web platform to map the history of São Paulo between 1870 and 1940. It is developed by the [Hímaco group](https://himaco.unifesp.br) (História, Mapas e Computadores, UNIFESP).
-
-## License
-
-This work is licensed under a [Creative Commons Attribution 3.0 Unported License](https://creativecommons.org/licenses/by/3.0/).
